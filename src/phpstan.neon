@@ -1,0 +1,25 @@
+includes:
+  - vendor/larastan/larastan/extension.neon
+
+parameters:
+  level: 8
+
+  paths:
+    - app
+    - config
+    - database
+    - routes
+    - tests
+
+  excludePaths:
+    analyse:
+      - storage
+
+  tmpDir: storage/framework/phpstan
+
+  ignoreErrors:
+    # Laravel/Eloquent generics are often omitted in small projects
+    - identifier: missingType.generics
+    # Common for FormRequest rules / DTO builders without array-shape typing
+    - identifier: missingType.iterableValue
+

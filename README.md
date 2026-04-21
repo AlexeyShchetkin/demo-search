@@ -1,62 +1,141 @@
-# Docker environment for local development
+# Demo Search (Laravel) - ТЗ и реализация
 
-Модульная Docker-инфраструктура для локальной разработки PHP-приложений (**Laravel** и **Symfony**). Compose-файлы лежат в **`modules/`**, в корень копировать их не нужно: список задаётся в **`.docker.local`** переменной **`COMPOSE_FILES`**.
+Проект демонстрирует **поиск по товарам** с фильтрами, сортировкой и обязательной пагинацией через HTTP API.
 
-## Особенности
+Код приложения находится в **`src/`**.
 
-- **Сборка**: `make` вызывает `docker compose` с **`--project-directory`** = корень репозитория, поэтому пути вроде `./src/` и `context: modules/laravel` в YAML остаются как при копировании в корень.
-- **Стеки**: **`modules/laravel/laravel.yml`** и **`modules/symfony/symfony.yml`** — подключайте нужный в **`COMPOSE_FILES`**.
-- **Web**: **Nginx** — **`modules/nginx/nginx.yml`**; при необходимости замените своим веб-сервером (отдельный YAML в `modules/` и путь в **`COMPOSE_FILES`**).
-- **Сервисы**: **`modules/pgsql.yml`**, **`modules/redis.yml`**, **`modules/mysql.yml`** и т.д. — добавляйте пути в **`COMPOSE_FILES`** по необходимости.
-- **Только Laravel**: **`modules/laravel/horizon.yml`** и **`scheduler.yml`** — отдельные сервисы; при изменении **`x-common-app`** в `laravel.yml` синхронизируйте эти файлы.
+## ТЗ (функциональные требования)
 
-## Требования
+### Сущность `Product`
+
+У товара должны быть поля:
+
+- **id**
+- **name** (string, индекс для поиска по `LIKE` или `FULLTEXT`)
+- **price** (decimal)
+- **category_id** (foreign key на таблицу `categories`)
+- **in_stock** (boolean)
+- **rating** (float, 0–5)
+- **created_at**
+- **updated_at**
+
+### HTTP endpoint
+
+Нужно реализовать HTTP-endpoint, который возвращает список товаров с возможностью **фильтрации**, **сортировки** и **пагинации**.
+
+- **Method**: `GET`
+- **Path**: `/api/v1/products`
+- **Throttling**: включён (rate limit middleware)
+
+### Фильтры (query-параметры)
+
+- **q** - поиск по подстроке в `name` (реализовано через `LIKE "%q%"`)
+- **price_from**, **price_to**
+- **category_id**
+- **in_stock** (`true/false`; строковые булевые приводятся к boolean)
+- **rating_from**
+
+### Сортировка
+
+Параметр **sort** с допустимыми значениями:
+
+- `price_asc`
+- `price_desc`
+- `rating_desc`
+- `newest`
+
+### Пагинация
+
+Обязательна пагинация:
+
+- **per_page** (1..100, по умолчанию 15)
+- **page** (>= 1)
+
+## API (контракт)
+
+### Примеры запросов
+
+```bash
+# 1) Базовый список (пагинация по умолчанию)
+curl -s "http://localhost/api/v1/products"
+
+# 2) Поиск по имени
+curl -s "http://localhost/api/v1/products?q=iphone"
+
+# 3) Фильтры + сортировка
+curl -s "http://localhost/api/v1/products?category_id=1&price_from=100&price_to=2000&in_stock=true&rating_from=4.5&sort=price_asc"
+
+# 4) Пагинация
+curl -s "http://localhost/api/v1/products?per_page=2&page=2"
+```
+
+### Формат ответа
+
+Endpoint возвращает `ProductResource::collection($paginator)` - стандартный Laravel paginator JSON:
+
+- **data**: массив товаров
+- **links**
+- **meta**
+
+## OpenAPI
+
+Описание API лежит в **`src/openapi.yml`**.
+
+## Запуск (Docker + Make)
+
+Модульная Docker-инфраструктура для локальной разработки. Compose-файлы лежат в **`modules/`**, список задаётся в **`.docker.local`** переменной **`COMPOSE_FILES`**.
+
+### Требования
 
 - Docker >= 20.10
 - Docker Compose v2
 - Make
 
-Команды **`make`** выполняйте из **корня репозитория** (для `--project-directory` и путей в **`COMPOSE_FILES`**).
+Команды **`make`** выполняйте из **корня репозитория**.
 
-## Быстрый старт
+### Быстрый старт
 
-1. **Инициализация конфига**:
-   ```bash
-   make init
-   ```
-   Создаётся `.docker.local` из шаблона (в нём уже есть пример **`COMPOSE_FILES`**).
+```bash
+make init
+make build
+make start
+```
 
-2. **Настройка**  
-   Отредактируйте `.docker.local`:
-   - **`PROJECT_ALIAS`**, **`NETWORK_SUBNET`**
-   - **`COMPOSE_FILES`** — пробелом разделённые пути к compose-файлам **относительно корня репозитория**, например:
-     - Laravel: `modules/laravel/laravel.yml`
-     - Symfony: `modules/symfony/symfony.yml`
-     - фронт: `modules/nginx/nginx.yml`
-     - БД: `modules/pgsql.yml` или `modules/mysql.yml`
-     - кэш: `modules/redis.yml`
-     - очереди Laravel: `modules/laravel/horizon.yml` (вместе с `laravel.yml`)
+## Разработка и проверки качества
 
-3. **Переменные БД** — `DB_NAME`, `DB_USERNAME`, `DEFAULT_PASSWORD`. С хоста БД доступна по **`${NETWORK_SUBNET}.3`** (порт `5432` для Postgres или `3306` для MySQL — смотря что в **`COMPOSE_FILES`**).
-
-4. **Сборка и запуск**:
-   ```bash
-   make build
-   make start
-   ```
-
-5. **Код** — в **`src/`**.
-
-## Консоль приложения (Laravel / Symfony)
+### Консоль приложения
 
 ```bash
 make shell
-php artisan …
-# или
-php bin/console …
+php artisan migrate
+php artisan db:seed
 ```
 
-## Команды Make
+### Тесты (feature)
+
+Тесты покрывают позитивные/негативные сценарии по всем полям фильтров и учитывают `null`/граничные значения.
+
+```bash
+# внутри контейнера app
+docker exec demo_search-app-1 php artisan test
+```
+
+### Pint (форматирование)
+
+```bash
+cd src
+composer pint
+composer pint:test
+```
+
+### Larastan / PHPStan
+
+```bash
+cd src
+composer stan
+```
+
+## Команды Make (инфраструктура)
 
 | Команда | Описание |
 | :--- | :--- |
@@ -73,39 +152,3 @@ php bin/console …
 | `make shell` | Bash в `app` |
 | `make logs` | Логи `app` |
 | `make help` | Справка |
-
-## Структура `modules/`
-
-```
-modules/
-  laravel/
-    Dockerfile
-    config/
-    laravel.yml
-    horizon.yml
-    scheduler.yml
-  symfony/
-    Dockerfile
-    config/
-    symfony.yml
-  nginx/
-    Dockerfile
-    nginx.yml
-    config/
-  pgsql.yml
-  redis.yml
-  mysql.yml
-```
-
-**Почему Horizon/Scheduler в `modules/laravel/`:** процессы `php artisan …`, не общая инфраструктура.
-
-Файл **`/app.yml`** в `.gitignore` оставлен на случай старого сценария с копированием в корень; при работе через **`COMPOSE_FILES`** он не нужен.
-
-## Сеть и доступ
-
-При `NETWORK_SUBNET=10.10.100` (по умолчанию в фрагментах):
-
-- **Web** (nginx): `10.10.100.4`
-- **Приложение** (PHP-FPM): `10.10.100.2`
-- **PostgreSQL** (`pgsql.yml`) и **MySQL** (`mysql.yml`): оба на **`10.10.100.3`** (порты разные: `5432` и `3306`). В **`COMPOSE_FILES`** держите **только одну** СУБД — иначе конфликт IP на сети.
-- **Redis** (`redis.yml`): `10.10.100.5`

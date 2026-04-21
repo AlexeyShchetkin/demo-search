@@ -1,0 +1,337 @@
+openapi: 3.0.3
+info:
+  title: Demo Search API
+  version: 1.0.0
+  description: |
+    API поиска и листинга продуктов.
+
+servers:
+  - url: /api
+
+tags:
+  - name: Products
+    description: Поиск и листинг продуктов
+
+paths:
+  /v1/products:
+    get:
+      tags:
+        - Products
+      summary: Поиск продуктов
+      description: |
+        Возвращает пагинированный список продуктов с фильтрами и сортировкой.
+      operationId: listProducts
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Поисковая строка (full-text по полю `name`)
+          schema:
+            type: string
+            maxLength: 255
+          example: iphone
+        - name: price_from
+          in: query
+          required: false
+          description: Минимальная цена (>= 0). Если указан `price_to`, то `price_from <= price_to`.
+          schema:
+            type: number
+            format: float
+            minimum: 0
+          example: 100
+        - name: price_to
+          in: query
+          required: false
+          description: Максимальная цена (>= 0). Если указан `price_from`, то `price_to >= price_from`.
+          schema:
+            type: number
+            format: float
+            minimum: 0
+          example: 2000
+        - name: category_id
+          in: query
+          required: false
+          description: ID категории (должен существовать)
+          schema:
+            type: integer
+            minimum: 1
+          example: 1
+        - name: in_stock
+          in: query
+          required: false
+          description: |
+            Фильтр наличия.
+            Допускаются строковые булевые значения, которые будут приведены к boolean
+            (например: `true/false`, `1/0`, `yes/no`).
+          schema:
+            type: boolean
+          example: true
+        - name: rating_from
+          in: query
+          required: false
+          description: Минимальный рейтинг (0..5)
+          schema:
+            type: number
+            format: float
+            minimum: 0
+            maximum: 5
+          example: 4.5
+        - name: sort
+          in: query
+          required: false
+          description: |
+            Сортировка.
+            По умолчанию: `newest`.
+          schema:
+            $ref: '#/components/schemas/ProductSort'
+          example: newest
+        - name: per_page
+          in: query
+          required: false
+          description: Кол-во элементов на страницу (1..100). По умолчанию 15.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          example: 15
+        - name: page
+          in: query
+          required: false
+          description: Номер страницы (>= 1)
+          schema:
+            type: integer
+            minimum: 1
+          example: 1
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProductCollection'
+              examples:
+                ok:
+                  summary: Пример ответа
+                  value:
+                    data:
+                      - id: 1
+                        name: iPhone 15
+                        price: "999.99"
+                        category_id: 1
+                        in_stock: true
+                        rating: 4.7
+                        created_at: "2026-04-21T10:00:00.000000Z"
+                        updated_at: "2026-04-21T10:00:00.000000Z"
+                    links:
+                      first: "http://localhost/api/v1/products?page=1"
+                      last: "http://localhost/api/v1/products?page=1"
+                      prev: null
+                      next: null
+                    meta:
+                      current_page: 1
+                      from: 1
+                      last_page: 1
+                      links:
+                        - url: null
+                          label: "&laquo; Previous"
+                          active: false
+                        - url: "http://localhost/api/v1/products?page=1"
+                          label: "1"
+                          active: true
+                        - url: null
+                          label: "Next &raquo;"
+                          active: false
+                      path: "http://localhost/api/v1/products"
+                      per_page: 15
+                      to: 1
+                      total: 1
+        '422':
+          description: Ошибка валидации
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              examples:
+                invalid:
+                  summary: Некорректные параметры
+                  value:
+                    message: "The q field must be a string."
+                    errors:
+                      q:
+                        - "The q field must be a string."
+
+components:
+  schemas:
+    ProductSort:
+      type: string
+      enum:
+        - price_asc
+        - price_desc
+        - rating_desc
+        - newest
+      description: Сортировка продуктов
+
+    Product:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - price
+        - category_id
+        - in_stock
+        - rating
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: iPhone 15
+        price:
+          type: string
+          description: |
+            Цена (decimal:2). В JSON может приходить строкой, как в стандартном касте Laravel.
+          example: "999.99"
+        category_id:
+          type: integer
+          example: 1
+        in_stock:
+          type: boolean
+          example: true
+        rating:
+          type: number
+          format: float
+          example: 4.7
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-04-21T10:00:00.000000Z"
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-04-21T10:00:00.000000Z"
+
+    PaginationLinks:
+      type: object
+      additionalProperties: false
+      required:
+        - first
+        - last
+        - prev
+        - next
+      properties:
+        first:
+          type: string
+          nullable: true
+          example: "http://localhost/api/v1/products?page=1"
+        last:
+          type: string
+          nullable: true
+          example: "http://localhost/api/v1/products?page=10"
+        prev:
+          type: string
+          nullable: true
+          example: "http://localhost/api/v1/products?page=1"
+        next:
+          type: string
+          nullable: true
+          example: "http://localhost/api/v1/products?page=3"
+
+    PaginationMetaLink:
+      type: object
+      additionalProperties: false
+      required:
+        - url
+        - label
+        - active
+      properties:
+        url:
+          type: string
+          nullable: true
+          example: "http://localhost/api/v1/products?page=2"
+        label:
+          type: string
+          example: "2"
+        active:
+          type: boolean
+          example: false
+
+    PaginationMeta:
+      type: object
+      additionalProperties: false
+      required:
+        - current_page
+        - from
+        - last_page
+        - links
+        - path
+        - per_page
+        - to
+        - total
+      properties:
+        current_page:
+          type: integer
+          example: 2
+        from:
+          type: integer
+          nullable: true
+          example: 16
+        last_page:
+          type: integer
+          example: 10
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaginationMetaLink'
+        path:
+          type: string
+          example: "http://localhost/api/v1/products"
+        per_page:
+          type: integer
+          example: 15
+        to:
+          type: integer
+          nullable: true
+          example: 30
+        total:
+          type: integer
+          example: 145
+
+    PaginatedProductCollection:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - links
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+        links:
+          $ref: '#/components/schemas/PaginationLinks'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    ValidationError:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+        - errors
+      properties:
+        message:
+          type: string
+          example: "The given data was invalid."
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
