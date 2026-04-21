@@ -33,5 +33,22 @@ class DatabaseSeeder extends Seeder
             ['name' => 'ThinkPad X1'],
             ['price' => 1499.00, 'category_id' => $laptops->id, 'in_stock' => true, 'rating' => 4.9],
         );
+
+        Product::factory()
+            ->count(20)
+            ->state(function (array $attributes, Product $product) use ($phones, $laptops): array {
+                $categoryId = (random_int(0, 1) === 0) ? $phones->id : $laptops->id;
+                $price = random_int(100, 50_000) / 1.0;
+                $rating = random_int(0, 50) / 10.0;
+                $inStock = (bool) random_int(0, 1);
+
+                return [
+                    'category_id' => $categoryId,
+                    'price' => number_format($price, 2, '.', ''),
+                    'rating' => $rating,
+                    'in_stock' => $inStock,
+                ];
+            })
+            ->create();
     }
 }

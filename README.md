@@ -57,16 +57,16 @@
 
 ```bash
 # 1) Базовый список (пагинация по умолчанию)
-curl -s "http://localhost/api/v1/products"
+curl -s "http://10.10.102.4/api/v1/products"
 
 # 2) Поиск по имени
-curl -s "http://localhost/api/v1/products?q=iphone"
+curl -s "http://10.10.102.4/api/v1/products?q=iphone"
 
 # 3) Фильтры + сортировка
-curl -s "http://localhost/api/v1/products?category_id=1&price_from=100&price_to=2000&in_stock=true&rating_from=4.5&sort=price_asc"
+curl -s "http://10.10.102.4/api/v1/products?category_id=1&price_from=100&price_to=2000&in_stock=true&rating_from=4.5&sort=price_asc"
 
 # 4) Пагинация
-curl -s "http://localhost/api/v1/products?per_page=2&page=2"
+curl -s "http://10.10.102.4/api/v1/products?per_page=2&page=2"
 ```
 
 ### Формат ответа
